@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>devops://channels</title>
+<link rel="manifest" href="data:application/manifest+json,{
+  &quot;name&quot;: &quot;DevOps Channels&quot;,
+  &quot;short_name&quot;: &quot;DevOps CH&quot;,
+  &quot;display&quot;: &quot;standalone&quot;,
+  &quot;start_url&quot;: &quot;.&quot;,
+  &quot;background_color&quot;: &quot;#0b0f0d&quot;,
+  &quot;theme_color&quot;: &quot;#0b0f0d&quot;
+}">
+<style>
+  :root{
+    --bg: #0b0f0d;
+    --panel: #101613;
+    --line: #1e2a24;
+    --green: #39ff9d;
+    --green-dim: #1f8a5a;
+    --amber: #ffb454;
+    --text: #d7e4dd;
+    --text-dim: #7c9186;
+    --mono: 'SF Mono', 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html,body{
+    margin:0; padding:0; background:var(--bg); color:var(--text);
+    font-family: var(--mono);
+    min-height:100vh;
+  }
+  body{
+    background-image:
+      linear-gradient(rgba(57,255,157,0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(57,255,157,0.035) 1px, transparent 1px);
+    background-size: 26px 26px;
+  }
+  .scan{
+    pointer-events:none; position:fixed; inset:0;
+    background: repeating-linear-gradient(
+      to bottom, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px,
+      transparent 1px, transparent 3px);
+    mix-blend-mode: overlay; z-index:50;
+  }
+  header{
+    padding: 22px 18px 14px;
+    border-bottom: 1px solid var(--line);
+    position: sticky; top:0; background: rgba(11,15,13,0.92);
+    backdrop-filter: blur(6px); z-index:10;
+  }
+  .prompt-line{
+    font-size: 12.5px; color: var(--text-dim); letter-spacing:0.5px;
+  }
+  .prompt-line .user{ color: var(--green); }
+  .prompt-line .path{ color: var(--amber); }
+  h1{
+    margin: 8px 0 4px; font-size: 22px; color: var(--green);
+    letter-spacing: 0.5px; text-shadow: 0 0 14px rgba(57,255,157,0.25);
+  }
+  .sub{ font-size: 12.5px; color: var(--text-dim); }
+  .cursor{
+    display:inline-block; width:8px; height:15px; background:var(--green);
+    margin-left:4px; vertical-align:-2px;
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  .controls{
+    display:flex; gap:8px; padding: 14px 18px 4px; flex-wrap: wrap;
+  }
+  .search{
+    flex:1; min-width: 160px;
+    background: var(--panel); border:1px solid var(--line); color: var(--text);
+    padding: 10px 12px; font-family:var(--mono); font-size:13px; border-radius:4px;
+    outline:none;
+  }
+  .search:focus{ border-color: var(--green-dim); }
+  .search::placeholder{ color: var(--text-dim); }
+  .count{
+    font-size:11.5px; color:var(--text-dim); padding: 12px 18px 0; letter-spacing:0.5px;
+  }
+  .count b{ color: var(--green); font-weight:600; }
+
+  main{ padding: 10px 14px 40px; }
+  .grid{
+    display:grid; grid-template-columns: 1fr; gap:10px; margin-top:8px;
+  }
+  @media (min-width: 640px){ .grid{ grid-template-columns: 1fr 1fr; } }
+
+  .card{
+    display:flex; align-items:center; gap:12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--green-dim);
+    border-radius: 6px;
+    padding: 13px 14px;
+    text-decoration:none; color: var(--text);
+    position: relative; overflow:hidden;
+    transition: border-color .15s ease, transform .1s ease, background .15s ease;
+  }
+  .card:active{ transform: scale(0.98); background:#0d1512; }
+  .card:hover{ border-left-color: var(--green); border-color: var(--green-dim); }
+  .idx{
+    font-size:11px; color: var(--text-dim); min-width: 26px;
+  }
+  .avatar{
+    width:38px; height:38px; border-radius:50%; flex:none;
+    background: linear-gradient(135deg, var(--green-dim), #0e2c1f);
+    display:flex; align-items:center; justify-content:center;
+    font-size:14px; font-weight:700; color: var(--bg);
+    border:1px solid var(--green-dim);
+  }
+  .meta{ flex:1; min-width:0; }
+  .name{
+    font-size:14px; color:var(--text); font-weight:600; letter-spacing:0.2px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .handle{
+    font-size:11.5px; color: var(--green-dim); margin-top:2px;
+  }
+  .go{
+    font-size:16px; color: var(--text-dim); flex:none; transition: transform .15s ease, color .15s ease;
+  }
+  .card:hover .go{ color: var(--green); transform: translateX(3px); }
+
+  footer{
+    padding: 18px 18px 30px; border-top:1px solid var(--line);
+    font-size:11.5px; color: var(--text-dim); line-height:1.7;
+  }
+  footer .amber{ color: var(--amber); }
+  footer .green{ color: var(--green); }
+  .hint{
+    margin: 0 18px 16px; padding: 10px 12px; border:1px dashed var(--line);
+    border-radius:6px; font-size:11.5px; color: var(--text-dim); line-height:1.6;
+  }
+  .hint b{ color: var(--amber); }
+
+  .empty{
+    text-align:center; padding: 40px 20px; color: var(--text-dim); font-size:13px;
+    display:none;
+  }
+</style>
+</head>
+<body>
+<div class="scan"></div>
+
+<header>
+  <div class="prompt-line"><span class="user">vishwajeet@thane</span>:<span class="path">~/interview-prep</span>$ ./launch_channel.sh</div>
+  <h1>devops<span style="color:var(--text-dim)">://</span>channels<span class="cursor"></span></h1>
+  <div class="sub">24 curated feeds — tap a card, land straight in the YouTube app</div>
+</header>
+
+<div class="controls">
+  <input id="search" class="search" type="text" placeholder="filter channels... (e.g. kubernetes, terraform, aws)" />
+</div>
+<div class="count" id="count"></div>
+
+<main>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty">no match — clear the filter</div>
+</main>
+
+<div class="hint">
+  <b>Add to Home Screen:</b> open this page in Chrome on Android → tap the ⋮ menu → "Add to Home screen". It'll sit as its own app icon — tap it, tap a channel, YouTube opens directly.
+</div>
+
+<footer>
+  <span class="green">$</span> tip: use the filter to jump to a channel fast — type a partial name.<br>
+  <span class="amber">#</span> works offline once saved — no data stored, links go straight to YouTube.
+</footer>
+
+<script>
+  const channels = [
+    { name: "DevOps Cloud AI", handle: "@devops-cloud-ai" },
+    { name: "Manish DevOps", handle: "@manish_devops" },
+    { name: "Moula Shaik", handle: "@moulashaik-t4" },
+    { name: "Ajit Inamdar Tech", handle: "@ajitinamdartech" },
+    { name: "Train With Shubham", handle: "@TrainWithShubham" },
+    { name: "Abhishek Veeramalla", handle: "@AbhishekVeeramalla" },
+    { name: "DevOps Shack", handle: "@devopsshack" },
+    { name: "DevOps Dock", handle: "@DevOpsDock" },
+    { name: "Cloud With Varjosh", handle: "@CloudWithVarjosh" },
+    { name: "Cloud DevOps With Aseem", handle: "@clouddevopswithaseem" },
+    { name: "Aman Pathak", handle: "@aman-pathak" },
+    { name: "Vijay Giduthuri", handle: "@vijaygiduthuri67" },
+    { name: "Harish N Shetty", handle: "@devopsHarishNShetty" },
+    { name: "Learn With Kastro", handle: "@LearnWithKASTRO" },
+    { name: "Yash Academy", handle: "@Yashacademy0" },
+    { name: "Rahul Wagh", handle: "@RahulWagh" },
+    { name: "Tech With Yeshwanth", handle: "@TechWithYeshwanth" },
+    { name: "Deep Into DevOps", handle: "@DeepIntoDevops" },
+    { name: "Valaxy Technologies", handle: "@ValaxyTechnologies" },
+    { name: "Tech World With Sahana", handle: "@techworldwithsahana" },
+    { name: "Tech Tutorials With Piyush", handle: "@techtutorialswithpiyush" },
+    { name: "Learn With DevOps Engineer", handle: "@learnwithdevopsengineer" },
+    { name: "Pathnex", handle: "@pathnex" },
+    { name: "Techapricate", handle: "@techapricate" }
+  ];
+
+  const grid = document.getElementById('grid');
+  const empty = document.getElementById('empty');
+  const countEl = document.getElementById('count');
+
+  function initials(name){
+    return name.split(' ').filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
+  }
+
+  function render(list){
+    grid.innerHTML = '';
+    list.forEach((ch, i) => {
+      const a = document.createElement('a');
+      a.className = 'card';
+      a.href = `https://www.youtube.com/${ch.handle}`;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.innerHTML = `
+        <span class="idx">${String(i+1).padStart(2,'0')}</span>
+        <span class="avatar">${initials(ch.name)}</span>
+        <span class="meta">
+          <div class="name">${ch.name}</div>
+          <div class="handle">${ch.handle}</div>
+        </span>
+        <span class="go">→</span>
+      `;
+      grid.appendChild(a);
+    });
+    empty.style.display = list.length ? 'none' : 'block';
+    countEl.innerHTML = `<b>${list.length}</b> / ${channels.length} channels`;
+  }
+
+  document.getElementById('search').addEventListener('input', (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    const filtered = channels.filter(ch =>
+      ch.name.toLowerCase().includes(q) || ch.handle.toLowerCase().includes(q)
+    );
+    render(filtered);
+  });
+
+  render(channels);
+</script>
+</body>
+</html>
